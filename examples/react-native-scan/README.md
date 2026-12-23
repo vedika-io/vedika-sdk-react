@@ -47,5 +47,5 @@ An upload is billed. Fill this in after a device run and keep it with the pilot-
 | Idempotency-Key the proxy forwarded | |
 | Screenshot of the phase line | |
 
-The checks in `sdks/react/tests/rn-sample.test.mjs` keep this file in step with the package exports.
+The checks in `tests/rn-sample.test.mjs` keep this file in step with the package exports.
 It does not replace a run on a phone.

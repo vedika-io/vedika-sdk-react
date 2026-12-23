@@ -30,3 +30,9 @@ test('room scan types are declared in the built typings', () => {
     assert.match(dts, new RegExp(`\\b${name}\\b`), name);
   }
 });
+
+test('the exported VERSION names the package version', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const source = readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8');
+  assert.match(source, new RegExp(`VERSION = '${version.replaceAll('.', '\\.')}'`));
+});
