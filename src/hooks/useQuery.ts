@@ -1,5 +1,6 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useVedikaClient } from '../provider';
+import { createAskStreamController } from '../askStream';
 import type {
   QuestionQuery,
   EnhancedQuestionQuery,
@@ -63,65 +64,38 @@ export function useAskVedika() {
 }
 
 /**
- * Stream a Vedika Intelligence response in real-time.
+ * Stream a Vedika Intelligence answer.
  *
- * Provides a `stream` function that yields text chunks as they arrive,
- * accumulating the full response in `data`.
+ * `data` grows as text arrives. When the model asks the user something,
+ * `askUser` holds the questions and `reply` sends the pick. `abort` cancels the
+ * request. In React Native the whole answer arrives at once.
  *
  * @example
  * ```tsx
- * const { data, loading, stream } = useAskVedikaStream();
+ * const { data, askUser, stream, reply, abort } = useAskVedikaStream();
  *
- * await stream({
- *   question: 'Tell me about my Vimshottari Dasha periods.',
- *   birthDetails: { ... },
- * });
- * // data updates progressively as chunks arrive
+ * await stream({ question: 'Tell me about my Vimshottari Dasha periods.', birthDetails });
+ * // later, from the question card
+ * await reply('Career');
  * ```
  */
 export function useAskVedikaStream() {
   const client = useVedikaClient();
-  const [data, setData] = useState<string>('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const abortRef = useRef(false);
+  const controller = useMemo(() => createAskStreamController(client), [client]);
+  const [state, setState] = useState(controller.snapshot);
 
-  const stream = useCallback(
-    async (query: QuestionQuery): Promise<string | null> => {
-      setLoading(true);
-      setError(null);
-      setData('');
-      abortRef.current = false;
+  useEffect(() => {
+    setState(controller.snapshot());
+    const unsubscribe = controller.subscribe(() => setState(controller.snapshot()));
+    // Leaving the screen stops the request.
+    return () => {
+      unsubscribe();
+      controller.abort();
+    };
+  }, [controller]);
 
-      try {
-        let accumulated = '';
-        for await (const chunk of client.askQuestionStream(query)) {
-          if (abortRef.current) break;
-          accumulated += chunk;
-          setData(accumulated);
-        }
-        return accumulated;
-      } catch (e: any) {
-        const err = e instanceof Error ? e : new Error(String(e));
-        setError(err);
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [client]
-  );
-
-  const abort = useCallback(() => {
-    abortRef.current = true;
-  }, []);
-
-  const reset = useCallback(() => {
-    setData('');
-    setError(null);
-  }, []);
-
-  return { data, loading, error, stream, abort, reset };
+  const { stream, reply, abort, reset } = controller;
+  return { ...state, stream, reply, abort, reset };
 }
 
 /**

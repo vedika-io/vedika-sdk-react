@@ -92,7 +92,8 @@ Every hook returns `{ data, loading, error, fetch/ask/draw/cast/send, reset }`.
 | Hook | Description |
 |------|-------------|
 | `useAskVedika()` | Natural language astrology question |
-| `useAskVedikaStream()` | Streaming response (real-time chunks) |
+| `useAskVedikaStream()` | Streaming answer with `askUser`, `reply` and a real `abort` |
+| `usePalmReading()` | Palm reading from one photo, or both hands |
 | `useVoice()` | Voice query (audio in, audio/text out) |
 
 ### Vedic Astrology

@@ -1,0 +1,97 @@
+// The built package against the built JavaScript SDK, over the shared wire fixture.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const built = require('../dist/index.js');
+const { VedikaClient } = require('@vedika-io/sdk');
+const wire = readFileSync(new URL('./fixtures/ask-user-stream.sse', import.meta.url), 'utf8');
+const birthDetails = { datetime: '2000-01-01T00:00:00Z', latitude: 0, longitude: 0 };
+
+function clientWith(reply) {
+  const client = new VedikaClient({ apiKey: 'vk_test_local' });
+  const sent = [];
+  client.client.post = async (url, body, config) => {
+    sent.push({ url, body, signal: config.signal });
+    return { data: reply(config.signal), headers: {} };
+  };
+  return { client, sent };
+}
+
+for (const question of ['What should I look at first?', 'pehle kya dekhu btaiye, kuch smjh nhi aa rha', 'पहले क्या देखूँ?']) {
+  test(`ask_user and the reply keep one conversation: ${question}`, { timeout: 10_000 }, async () => {
+    const { client, sent } = clientWith(() => wire);
+    const controller = built.createAskStreamController(client);
+    const answer = await controller.stream({ question, birthDetails, speed: 'pro-ultra', images: ['https://example.com/k.jpg'] });
+    assert.match(answer, /करियर और धन/);
+    const state = controller.snapshot();
+    assert.equal(state.loading, false);
+    assert.equal(state.conversationId, 'conv_abc123');
+    assert.equal(state.askUser.questions[0].options[1].label, 'करियर और धन');
+    await controller.reply('करियर और धन');
+    assert.equal(sent[1].body.question, 'करियर और धन');
+    assert.equal(sent[1].body.conversationId, 'conv_abc123');
+    assert.equal(sent[1].body.birthDetails, birthDetails);
+    assert.equal(sent[1].body.images, undefined);
+  });
+}
+
+test('abort cancels the request, keeps the text and is not an error', { timeout: 10_000 }, async () => {
+  const { client, sent } = clientWith((signal) => (async function* () {
+    yield Buffer.from('event: clause\ndata: {"text":"Shani "}\n\n');
+    // The abort can land before this line runs: check first, or this waits for ever.
+    if (!signal.aborted) await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+    throw new Error('socket closed');
+  })());
+  const controller = built.createAskStreamController(client);
+  const first = new Promise((resolve) => {
+    const off = controller.subscribe(() => {
+      if (controller.snapshot().data) { off(); resolve(); }
+    });
+  });
+  const run = controller.stream({ question: 'q', birthDetails });
+  await first;
+  controller.abort();
+  assert.equal(await run, 'Shani ');
+  assert.equal(sent[0].signal.aborted, true);
+  const state = controller.snapshot();
+  assert.deepEqual([state.data, state.loading, state.error], ['Shani ', false, null]);
+});
+
+test('a server error and a cut stream are errors, not answers', { timeout: 10_000 }, async () => {
+  for (const body of ['event: error\ndata: {"message":"no balance","statusCode":402}\n\n', 'event: clause\ndata: {"text":"half"}\n\n']) {
+    const { client } = clientWith(() => body);
+    const controller = built.createAskStreamController(client);
+    assert.equal(await controller.stream({ question: 'q', birthDetails }), null);
+    assert.ok(controller.snapshot().error);
+    assert.equal(controller.snapshot().loading, false);
+  }
+});
+
+test('a reply with nothing asked sends nothing', async () => {
+  const { client, sent } = clientWith(() => wire);
+  const controller = built.createAskStreamController(client);
+  assert.equal(await controller.reply('Career'), null);
+  assert.equal(sent.length, 0);
+});
+
+for (const [first, second, third] of [
+  ['Your Moon is in Aquarius.', 'It sits in your 6th house.', 'Keep evenings for rest.'],
+  ['Aapka Moon Kumbh mein hai.', 'Yeh 6th house mein baitha hai.', 'Shaam ko aaram kijiye, btaiye kb free hain?'],
+  ['आपका चंद्रमा कुंभ में है।', 'यह छठे भाव में है।', 'शाम को आराम कीजिए।'],
+]) {
+  test(`the growing answer keeps the space between its sentences: ${first}`, { timeout: 10_000 }, async () => {
+    const answer = `${first} ${second}\n\n${third}`;
+    const { client } = clientWith(() => [
+      ['clause', { text: first }], ['clause', { text: second }], ['clause', { text: third, gap: '\n\n' }],
+      ['completed', { success: true, response: answer }],
+    ].map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join(''));
+    const controller = built.createAskStreamController(client);
+    const shown = new Set();
+    controller.subscribe(() => shown.add(controller.snapshot().data));
+    assert.equal(await controller.stream({ question: 'q', birthDetails }), answer);
+    assert.deepEqual([...shown], ['', first, `${first} ${second}`, answer]);
+  });
+}

@@ -1,6 +1,6 @@
 {
   "name": "@vedika-io/react",
-  "version": "1.0.2",
+  "version": "1.1.1",
   "description": "React SDK for Vedika Intelligence API — hooks, provider, and components for astrology, tarot, numerology, and 20+ spiritual domains",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -9,18 +9,20 @@
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm --dts",
     "clean": "rm -rf dist",
+    "prepack": "npm run build",
+    "pretest": "test -f ../javascript/dist/index.d.ts || (npm --prefix ../javascript ci --no-audit --no-fund && npm --prefix ../javascript run build)",
     "test": "npm run build && node --test --experimental-strip-types tests/*.test.mjs"
   },
   "peerDependencies": {
     "react": ">=16.8.0",
-    "@vedika-io/sdk": ">=3.0.7"
+    "@vedika-io/sdk": ">=4.0.0"
   },
   "overrides": {
     "esbuild": "0.28.1"
   },
   "devDependencies": {
     "react": "^18.0.0",
-    "@vedika-io/sdk": "^3.0.7",
+    "@vedika-io/sdk": "file:../javascript",
     "typescript": "^5.0.0",
     "tsup": "^8.0.0",
     "@types/react": "^18.0.0"

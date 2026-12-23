@@ -27,6 +27,13 @@ export {
 // AI query hooks
 export { useAskVedika, useAskVedikaStream, useVoice } from './hooks/useQuery';
 
+// The answer stream without React (React Native stores, tests)
+export { createAskStreamController } from './askStream';
+export type { AskStreamClient, AskStreamController, AskStreamSnapshot } from './askStream';
+
+// Palm reading
+export { usePalmReading } from './hooks/usePalmReading';
+
 // Tarot hooks
 export { useTarotReading, useCardOfTheDay, useTarotSpreads } from './hooks/useTarot';
 
