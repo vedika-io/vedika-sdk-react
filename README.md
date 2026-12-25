@@ -76,8 +76,8 @@ function AstrologyChat() {
 <VedikaProvider
   apiKey="public-proxy-placeholder" // Public proxy marker
   baseUrl="http://localhost:8080" // Local authenticated development proxy
-  language="en"              // Optional -- default response language
-  timeout={60000}            // Optional -- request timeout in ms
+  // language="hi"           // Optional default response language. Leave it out and the answer comes in the question's own language.
+  timeout={120000}           // Optional -- request timeout in ms
 >
   {children}
 </VedikaProvider>
@@ -249,6 +249,72 @@ function StreamingChat() {
   );
 }
 ```
+
+## Files, charts and your own tools
+
+These need `speed: 'pro-ultra'` and `@vedika-io/sdk` 4.3.0 or newer. Both ask hooks take them on the question.
+
+```tsx
+const { data, charts, cards, files, toolCalls, stream } = useAskVedikaStream();
+
+const question = {
+  question: 'What did this reading say about my career, and does my chart agree?',
+  birthDetails,
+  speed: 'pro-ultra' as const,
+  attachments: [{ title: 'reading-2024.pdf', mediaType: 'application/pdf' as const, data: reading }],
+  show: ['chart' as const, 'card' as const], // what your app can show
+};
+await stream({
+  ...question,
+  tools: [{
+    name: 'saved_dates',
+    description: 'The dates this person saved in the app.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+  }],
+});
+```
+
+`toolChoice` says which tool may or must be called, such as `{ type: 'auto' }`. A tool can carry other keys, such as
+`strict`, and a tool type of the model API that your app runs needs no schema:
+`{ type: 'bash_20250124', name: 'bash' }`. The model API's `computer_toolset_20260801` and `browser_toolset_20260801` take no name (`{ type: 'computer_toolset_20260801' }`), their calls carry `toolsetName`, and a tool type can start `bash_`, `text_editor_`, `computer_`, `browser_`, `memory_` or `wait_`. A PDF can also go by link:
+`{ type: 'document' as const, title: 'reading.pdf', source: { type: 'url' as const, url: 'https://...' } }`.
+
+To make a repeat of the same request safe, pass your own key as the second argument: `ask(question, { idempotencyKey })`,
+`stream(question, { idempotencyKey })` or `reply(pick, { idempotencyKey })`.
+
+`charts`, `cards` and `files` fill as the answer arrives, as do `webSearch` (with `webSearch: true`), `answerLimited`,
+`askUser` and, with `thinkingSummary: true` on a stream, `thinkingSummary`. `useAskVedika()` gives them in `data`
+once the answer is whole (there the tool calls are `data.toolTurnId` and `data.toolUses`); the reasoning note comes on
+a stream only.
+Add `'file'` to `show` and the model can make a sheet or document when the person asks; your app builds the .xlsx or
+.docx from `files`. A tool's input as it is written is on `client.streamQuestion()` as `tool_use_delta` events.
+
+When the answer needs one of your tools, the turn stops and `toolCalls` holds the calls. Run them, then send the same
+question again with the results (the first request's tools stay in force):
+
+```tsx
+if (toolCalls) {
+  await stream({
+    ...question,
+    toolTurnId: toolCalls.toolTurnId,
+    toolResults: toolCalls.toolUses.map((call) => ({ toolUseId: call.id, content: savedDates(call.input) })),
+  });
+}
+```
+
+Files are a PDF or plain text. There is no limit on their number or pages beyond the 25 MB request body. A Pro
+Ultra question takes up to 600 photos, 10 MB each as base64; photos and files sent as data share the 25 MB body. Tool names are 1 to 128 letters, digits, `_` or `-`,
+and a tool's input schema can be any schema the model API takes. A tool call's input is what the model wrote: check
+it before you use it. On Pro Ultra every new request gets a new answer; only a repeat of the same
+request with the same `Idempotency-Key` within 6 hours returns the same answer, free. The max tokens setting goes up
+to 128,000 there and covers the written answer; thinking is extra and billed as output, and the two together never
+pass 128,000.
+
+## Memory for each of your users
+
+Send your own id for the end user as `memoryUserId`, with `speed: 'pro-ultra'`. With memory across chats on for the key
+(dashboard, AI defaults), the next chat can use what was saved for that id. To read, replace or delete what is saved,
+call the client from your server: `getMemory()`, `replaceMemory()` and `deleteMemory()`.
 
 ## Error Handling
 

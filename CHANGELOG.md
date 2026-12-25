@@ -2,6 +2,22 @@
 
 All notable changes to `@vedika-io/react` are recorded here.
 
+## 1.2.0 - 2026-12-25
+
+Files, charts, your own tools and memory need `@vedika-io/sdk` 4.3.0 or newer.
+
+### Added
+
+- `ask()`, `stream()` and `reply()` take `{ idempotencyKey }`, your own retry key, as a second argument. `toolChoice`, the model API's own tool types and a PDF by link go on the question as written.
+- `useAskVedikaStream()` and `createAskStreamController()` also hand back `files`.
+- The computer and browser toolsets go in `tools` with no `name`, and each of their calls in `toolCalls` carries `toolsetName`.
+- `useAskVedikaStream()` and `createAskStreamController()` hand back what comes beside the words of an answer: `toolCalls`, `charts`, `cards`, `answerLimited`, `webSearch` and `thinkingSummary`.
+- Both ask hooks take `attachments`, `show`, `tools`, `toolTurnId`, `toolResults` and `memoryUserId` on the question, and `reply()` no longer sends the files or tool results of the earlier turn again.
+
+### Fixed
+
+- `VedikaProvider` no longer documents `'en'` as the default language. With `@vedika-io/sdk` 4.3.0 or newer, a question with no `language` set is sent without one. Leave it out and the answer comes in the question's own language.
+
 ## 1.1.1 - 2026-12-21
 
 ### Fixed

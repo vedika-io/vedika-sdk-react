@@ -13,7 +13,10 @@ import type {
  * Ask Vedika Intelligence a natural language astrology question.
  *
  * Supports both standard and enhanced queries with multi-turn
- * conversations, system selection, and structured responses.
+ * conversations, system selection, and structured responses. With
+ * `speed: 'pro-ultra'` a question takes `attachments`, `show`, `tools` and
+ * `memoryUserId`; `data` then holds `charts`, `cards`, `files` and, when your tools are
+ * needed, `toolTurnId` and `toolUses`.
  *
  * @example
  * ```tsx
@@ -29,6 +32,10 @@ import type {
  *   },
  * });
  * ```
+ *
+ * `toolChoice` and attachments by link go on the question as written. To make a
+ * repeat of the same question safe, pass your own key:
+ * `ask(question, { idempotencyKey })`.
  */
 export function useAskVedika() {
   const client = useVedikaClient();
@@ -37,11 +44,14 @@ export function useAskVedika() {
   const [error, setError] = useState<Error | null>(null);
 
   const ask = useCallback(
-    async (query: QuestionQuery | EnhancedQuestionQuery): Promise<QuestionResponse | null> => {
+    async (
+      query: QuestionQuery | EnhancedQuestionQuery,
+      options?: { idempotencyKey?: string }
+    ): Promise<QuestionResponse | null> => {
       setLoading(true);
       setError(null);
       try {
-        const result = await client.askQuestion(query);
+        const result = await client.askQuestion(query, options);
         setData(result);
         return result;
       } catch (e: any) {
@@ -67,7 +77,10 @@ export function useAskVedika() {
  * Stream a Vedika Intelligence answer.
  *
  * `data` grows as text arrives. When the model asks the user something,
- * `askUser` holds the questions and `reply` sends the pick. `abort` cancels the
+ * `askUser` holds the questions and `reply` sends the pick. When it needs your
+ * own tools, `toolCalls` holds the calls: run them and `stream` the question
+ * again with the results. `charts`, `cards`, `files`, `webSearch`, `answerLimited` and
+ * `thinkingSummary` hold what came beside the words. `abort` cancels the
  * request. In React Native the whole answer arrives at once.
  *
  * @example
