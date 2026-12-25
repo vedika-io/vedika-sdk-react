@@ -12,9 +12,9 @@ interface VedikaProviderProps {
   apiKey: string;
   /** API base URL (defaults to https://api.vedika.io) */
   baseUrl?: string;
-  /** Default language for responses (defaults to 'en') */
+  /** Default language for responses. Leave it out and the answer comes in the question's own language. */
   language?: string;
-  /** Request timeout in milliseconds (defaults to 60000) */
+  /** Request timeout in milliseconds (defaults to 120000) */
   timeout?: number;
   children: React.ReactNode;
 }

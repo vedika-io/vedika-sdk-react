@@ -14,7 +14,7 @@ function clientWith(reply) {
   const client = new VedikaClient({ apiKey: 'vk_test_local' });
   const sent = [];
   client.client.post = async (url, body, config) => {
-    sent.push({ url, body, signal: config.signal });
+    sent.push({ url, body, signal: config.signal, headers: config.headers });
     return { data: reply(config.signal), headers: {} };
   };
   return { client, sent };
@@ -37,6 +37,24 @@ for (const question of ['What should I look at first?', 'pehle kya dekhu btaiye,
     assert.equal(sent[1].body.images, undefined);
   });
 }
+
+test('a typed tool, toolChoice, a linked PDF and the caller\'s key go through the stream', { timeout: 10_000 }, async () => {
+  const { client, sent } = clientWith(() => wire);
+  const controller = built.createAskStreamController(client);
+  const extras = {
+    tools: [{ type: 'computer_20250124', name: 'computer', display_width_px: 1024 }, { type: 'computer_toolset_20260801' }],
+    toolChoice: { type: 'any' },
+    attachments: [{ type: 'document', title: 'r.pdf', source: { type: 'url', url: 'https://example.com/r.pdf' } }],
+  };
+  await controller.stream(
+    { question: 'q', birthDetails, speed: 'pro-ultra', ...extras },
+    { idempotencyKey: 'order-0000000000000001' },
+  );
+  for (const [name, value] of Object.entries(extras)) assert.deepEqual(sent[0].body[name], value);
+  assert.equal(sent[0].headers['Idempotency-Key'], 'order-0000000000000001');
+  await controller.reply('Career');
+  assert.equal(sent[1].headers?.['Idempotency-Key'], undefined);
+});
 
 test('abort cancels the request, keeps the text and is not an error', { timeout: 10_000 }, async () => {
   const { client, sent } = clientWith((signal) => (async function* () {
@@ -93,5 +111,83 @@ for (const [first, second, third] of [
     controller.subscribe(() => shown.add(controller.snapshot().data));
     assert.equal(await controller.stream({ question: 'q', birthDetails }), answer);
     assert.deepEqual([...shown], ['', first, `${first} ${second}`, answer]);
+  });
+}
+
+const sse = (frames) => frames.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('');
+const chart = { type: 'natal', title: 'Birth chart', alt: 'Saturn in house 10', mimeType: 'image/svg+xml', dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' };
+const card = { tool: 'vedika_dasha', data: { current: 'शनि' } };
+const file = { format: 'word', title: 'Reading', text: '# शनि' };
+const webSearch = { searches: 2, pagesRead: 1, priceUsd: 0.04, usageUncertain: false, sources: [{ url: 'https://example.com/tithi', title: 'तिथि' }] };
+const toolUse = { stopReason: 'tool_use', toolTurnId: 'turn_1', toolUses: [{ id: 'call_1', name: 'saved_dates', input: { year: 2027 } }, { id: 'call_2', name: 'left_click', toolsetName: 'computer', input: {} }] };
+const savedDates = { name: 'saved_dates', description: 'The dates this person saved in the app.', inputSchema: { type: 'object', additionalProperties: false, properties: {} } };
+const nothingBeside = { toolCalls: null, charts: [], cards: [], files: [], answerLimited: null, webSearch: null, thinkingSummary: null };
+const besideOf = (state) => Object.fromEntries(Object.keys(nothingBeside).map((key) => [key, state[key]]));
+
+for (const [question, words] of [
+  ['Which of my saved dates suits a house move?', 'Here is your chart.'],
+  ['is reading me career ka kya likha h, btaiye', 'Ye rahi aapki kundli.'],
+  ['मेरी कुंडली दिखाइए', 'यह रही आपकी कुंडली।'],
+  ['எனது சேமித்த தேதிகளில் எது நல்லது?', 'இதோ உங்கள் ஜாதகம்.'],
+]) {
+  test(`files, tools and charts go out and what comes beside the words comes back: ${question}`, { timeout: 10_000 }, async () => {
+    const replies = [
+      sse([
+        ['chart', chart], ['card', card], ['card', null], ['file', file], ['tool_use_delta', { id: 'call_1', name: 'saved_dates', partialJson: '' }], ['web_search', webSearch], ['clause', { text: words }],
+        ['thinking_summary', { text: 'Lagna dekha.' }], ['answer_limited', { reason: 'length' }], ['tool_use', toolUse],
+        ['completed', { success: true, response: words, conversationId: 'conv_1' }],
+      ]),
+      // A part that cannot be read must never cost the words.
+      sse([['thinking_summary', null], ['card', null], ['clause', { text: words }], ['completed', { success: true, response: words }]]),
+    ];
+    const { client, sent } = clientWith(() => replies[sent.length - 1]);
+    const controller = built.createAskStreamController(client);
+    const query = {
+      question, birthDetails, speed: 'pro-ultra', promptSystem: 'kp', responseFormat: 'json_schema',
+      responseSchema: { type: 'object', additionalProperties: false, properties: {} }, thinkingSummary: true,
+      memoryUserId: 'user:42@app', show: ['chart', 'card', 'file'], webSearch: true,
+    };
+
+    assert.equal(await controller.stream({
+      ...query,
+      attachments: [
+        { title: 'reading.pdf', mediaType: 'application/pdf', data: Buffer.from('%PDF-1.7') },
+        { mediaType: 'text/plain', data: 'शनि दशम भाव में' },
+      ],
+      tools: [savedDates],
+    }), words);
+    assert.deepEqual(sent[0].body, {
+      ...query,
+      attachments: [
+        { type: 'document', title: 'reading.pdf', source: { type: 'base64', media_type: 'application/pdf', data: 'JVBERi0xLjc=' } },
+        { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'शनि दशम भाव में' } },
+      ],
+      tools: [savedDates],
+    });
+    assert.deepEqual(besideOf(controller.snapshot()), {
+      toolCalls: toolUse, charts: [chart], cards: [card], files: [file], answerLimited: { reason: 'length' }, webSearch,
+      thinkingSummary: 'Lagna dekha.',
+    });
+
+    const toolResults = [{ toolUseId: 'call_1', content: { dates: ['2027-02-14'] } }];
+    assert.equal(await controller.stream({ ...query, toolTurnId: 'turn_1', toolResults }), words);
+    assert.deepEqual(sent[1].body, { ...query, toolTurnId: 'turn_1', toolResults });
+    assert.equal(controller.snapshot().error, null);
+    assert.deepEqual(besideOf(controller.snapshot()), nothingBeside);
+  });
+
+  test(`a reply does not send the files or tool results of the turn before again: ${question}`, { timeout: 10_000 }, async () => {
+    const askUser = { call_id: 'call_ask', questions: [{ id: 'q1', header: 'Focus', question: words, options: [{ label: 'करियर' }, { label: 'विवाह' }] }] };
+    const { client, sent } = clientWith(() => sse([['ask_user', askUser], ['completed', { success: true, response: words, conversationId: 'conv_1' }]]));
+    const controller = built.createAskStreamController(client);
+    await controller.stream({
+      question, birthDetails, speed: 'pro-ultra', memoryUserId: 'user_42', show: ['card'],
+      attachments: [{ mediaType: 'text/plain', data: words }], toolTurnId: 'turn_1',
+      toolResults: [{ toolUseId: 'call_1', content: 'नहीं मिला', isError: true }],
+    });
+    await controller.reply('करियर');
+    assert.deepEqual(sent[1].body, {
+      question: 'करियर', conversationId: 'conv_1', birthDetails, speed: 'pro-ultra', memoryUserId: 'user_42', show: ['card'],
+    });
   });
 }
