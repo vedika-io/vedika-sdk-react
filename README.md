@@ -25,7 +25,7 @@ React SDK for the [Vedika Intelligence API](https://vedika.io) -- hooks, provide
 npm install @vedika-io/react @vedika-io/sdk
 ```
 
-Requires `@vedika-io/sdk` 3.0.7 or newer.
+Requires `@vedika-io/sdk` 4.0.1 or newer.
 
 ## Local Development
 
@@ -85,7 +85,7 @@ function AstrologyChat() {
 
 ## Available Hooks
 
-Every hook returns `{ data, loading, error, fetch/ask/draw/cast/send, reset }`.
+Every hook returns `{ data, loading, error, reset }` and one action: `fetch`, `ask`, `draw`, `cast`, `send`, or `read` on `usePalmReading`.
 
 ### AI Query
 
@@ -107,7 +107,7 @@ Every hook returns `{ data, loading, error, fetch/ask/draw/cast/send, reset }`.
 | `usePanchang()` | Hindu calendar data for any date |
 | `useMuhurta()` | Find auspicious times for events |
 | `useTransit()` | Planetary transit analysis |
-| `useCompatibility()` | Ashtakoota marriage compatibility |
+| `useCompatibility()` | Ashtakoota marriage compatibility; `person1` is the groom, `person2` the bride |
 | `useHoroscope()` | Daily/weekly/monthly horoscope |
 | `usePrediction()` | Predictions (daily to yearly) |
 
@@ -216,6 +216,70 @@ function ScanScreen() {
 
 `useRoomScan` uploads with the provider's client, so the key rule at the top of this page applies. In a deployed app, call `createRoomScanController({ client, inject })` with your own `client`, an object with one method, `vastuOperation(operation, params, { idempotencyKey })`, that calls your server. `parseRoomScanMessage`, `resolveMergeScript` and `rejectMergeScript` are the message helpers the controller uses.
 
+## Live voice call
+
+A person talks to Vedika on your web page. You need two things: a route on your server that makes a call link, and the component. Your API key stays on the server, and no `VedikaProvider` is needed.
+
+The server route calls `POST /api/v1/voice/call` ([request and response](https://vedika.io/developers/voice/call-link.html)) and hands the reply to your page. With `@vedika-io/sdk` 4.0.1 or newer:
+
+```ts
+import { VedikaClient } from '@vedika-io/sdk';
+
+const vedika = new VedikaClient({ apiKey: process.env.VEDIKA_API_KEY! });
+
+app.post('/call-link', requireYourSignIn, async (_req, res) => {
+  res.json(await vedika.createVoiceCall({ tier: 'vedika-voice-turbo', ttlSeconds: 900 }));
+});
+```
+
+Voice calls are part of the Business, Enterprise and Flagship plans. `ttlSeconds` is how long the link works and so the longest the call can last: 60 to 3600, 1800 when left out. One API key holds three calls at once. A call that ends gives its place back at once; a link nobody used counts until its time is over, so ask for one only when the person presses start, as above.
+
+The page:
+
+```tsx
+import { VoiceCall } from '@vedika-io/react';
+
+async function getLink() {
+  const res = await fetch('/call-link', { method: 'POST' });
+  if (!res.ok) throw new Error('no call link');
+  return res.json();
+}
+
+export default function Call() {
+  return <VoiceCall getLink={getLink} className="voice-call" />;
+}
+```
+
+`<VoiceCall>` has a start and end button, mute, a box to type a question in, a photo picker, the state of the call, live captions, charts and errors. It comes without styles. `labels` replaces its words, for another language or your agent's name; `labels.errors` does the same for an error, by its `code`.
+
+For your own layout use the hook:
+
+```tsx
+const call = useVoiceCall({ getLink });
+
+call.start();            // from a click or a tap
+call.stop();
+call.mute();             // and call.unmute(); call.muted
+await call.sendText('What does today look like?');  // typed, answered aloud
+await call.sendPhoto(file);                         // goes with the next question
+call.getLevel();         // 0 to 1, how loud the call is now; read it each frame to draw the sound
+
+call.state;     // 'ready' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'ended'
+call.connected; // true once mute, typing and photos work
+call.captions;  // [{ id, who: 'caller' | 'vedika', text, final }]
+call.turns;     // finished questions and answers
+call.shown;     // charts and cards the AI drew, see below
+call.ending;    // true in the last minute of the link's time
+call.endReason; // why it ended
+call.error;     // { code, message } in plain words, or null
+```
+
+The AI can draw a birth chart beside its answer. Ask for it on the call link, with `show: ['chart']` in `createVoiceCall` (`@vedika-io/sdk` 4.4.0 or newer). `<VoiceCall>` puts each chart on the page; with the hook, `call.shown` holds `{ id, kind: 'chart', chart }`, where `chart.dataUrl` is the picture and `chart.alt` says it in words. `show: ['chart', 'card']` also sends the numbers of a calculation as `{ id, kind: 'card', card }`, for a card of your own design. `onShown` tells your page about each one as it comes.
+
+The call ends when the component goes away. It needs a browser, on `https` or `localhost`; it is not for React Native. In Next.js use it in a client component.
+
+The call itself is done by `https://vedika.io/js/vedika-call.js`, which is loaded when a call starts ([reference](https://vedika.io/developers/voice/call-client.html)). If your site sends a `Content-Security-Policy`, allow scripts from `https://vedika.io` and a secure websocket to the host of the call link's `url`.
+
 ## Accessing the Client Directly
 
 For advanced use cases, access the underlying `VedikaClient`:
@@ -223,10 +287,16 @@ For advanced use cases, access the underlying `VedikaClient`:
 ```tsx
 import { useVedikaClient } from '@vedika-io/react';
 
+const birthDetails = { datetime: '1990-06-15T14:30:00+05:30', latitude: 28.6139, longitude: 77.2090, timezone: '+05:30' };
+
 function Advanced() {
   const client = useVedikaClient();
   // Use any method from @vedika-io/sdk directly
-  const result = await client.getNavamsa(birthDetails);
+  const drawNavamsa = async () => {
+    const result = await client.getNavamsa(birthDetails);
+    console.log(result);
+  };
+  return <button onClick={drawNavamsa}>Navamsa</button>;
 }
 ```
 
@@ -240,7 +310,10 @@ function StreamingChat() {
 
   return (
     <div>
-      <button onClick={() => stream({ question: '...', birthDetails: { ... } })}>
+      <button onClick={() => stream({
+        question: 'What are my career prospects this year?',
+        birthDetails: { datetime: '1990-06-15T14:30:00+05:30', latitude: 28.6139, longitude: 77.2090, timezone: '+05:30' },
+      })}>
         Stream Response
       </button>
       <button onClick={abort}>Stop</button>
@@ -252,7 +325,7 @@ function StreamingChat() {
 
 ## Files, charts and your own tools
 
-These need `speed: 'pro-ultra'` and `@vedika-io/sdk` 4.3.0 or newer. Both ask hooks take them on the question.
+These need `@vedika-io/sdk` 4.4.0 or newer. Both ask hooks take them on the question.
 
 ```tsx
 const { data, charts, cards, files, toolCalls, stream } = useAskVedikaStream();
@@ -260,7 +333,6 @@ const { data, charts, cards, files, toolCalls, stream } = useAskVedikaStream();
 const question = {
   question: 'What did this reading say about my career, and does my chart agree?',
   birthDetails,
-  speed: 'pro-ultra' as const,
   attachments: [{ title: 'reading-2024.pdf', mediaType: 'application/pdf' as const, data: reading }],
   show: ['chart' as const, 'card' as const], // what your app can show
 };
@@ -286,8 +358,9 @@ To make a repeat of the same request safe, pass your own key as the second argum
 `askUser` and, with `thinkingSummary: true` on a stream, `thinkingSummary`. `useAskVedika()` gives them in `data`
 once the answer is whole (there the tool calls are `data.toolTurnId` and `data.toolUses`); the reasoning note comes on
 a stream only.
-Add `'file'` to `show` and the model can make a sheet or document when the person asks; your app builds the .xlsx or
-.docx from `files`. A tool's input as it is written is on `client.streamQuestion()` as `tool_use_delta` events.
+A file the model wrote with code, such as a CSV, is in `files` whatever `show` says; name a skill for a document, with
+`container: { skills: [{ skill_id: 'pdf' }] }` on the question. Each file has an `id`: fetch it with `downloadFile(file.id)`
+of `@vedika-io/sdk` 4.4.0 or newer, on your server or through `useVedikaClient()`. A tool's input as it is written is on `client.streamQuestion()` as `tool_use_delta` events.
 
 When the answer needs one of your tools, the turn stops and `toolCalls` holds the calls. Run them, then send the same
 question again with the results (the first request's tools stay in force):
@@ -302,17 +375,18 @@ if (toolCalls) {
 }
 ```
 
-Files are a PDF or plain text. There is no limit on their number or pages beyond the 25 MB request body. A Pro
+Files are a PDF or plain text. A PDF may have at most 600 pages and no password, and everything sent must fit in
+1,000,000 tokens; we add no limit beyond the 25 MB request body. A Pro
 Ultra question takes up to 600 photos, 10 MB each as base64; photos and files sent as data share the 25 MB body. Tool names are 1 to 128 letters, digits, `_` or `-`,
 and a tool's input schema can be any schema the model API takes. A tool call's input is what the model wrote: check
-it before you use it. On Pro Ultra every new request gets a new answer; only a repeat of the same
+it before you use it. Every new request gets a new answer; only a repeat of the same
 request with the same `Idempotency-Key` within 6 hours returns the same answer, free. The max tokens setting goes up
-to 128,000 there and covers the written answer; thinking is extra and billed as output, and the two together never
-pass 128,000.
+to 128,000 there and covers thinking and the written answer together, so leave room for both. Both are
+billed as output.
 
 ## Memory for each of your users
 
-Send your own id for the end user as `memoryUserId`, with `speed: 'pro-ultra'`. With memory across chats on for the key
+Send your own id for the end user as `memoryUserId`. With memory across chats on for the key
 (dashboard, AI defaults), the next chat can use what was saved for that id. To read, replace or delete what is saved,
 call the client from your server: `getMemory()`, `replaceMemory()` and `deleteMemory()`.
 

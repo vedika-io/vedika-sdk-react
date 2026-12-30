@@ -13,8 +13,8 @@ import type {
  * Ask Vedika Intelligence a natural language astrology question.
  *
  * Supports both standard and enhanced queries with multi-turn
- * conversations, system selection, and structured responses. With
- * `speed: 'pro-ultra'` a question takes `attachments`, `show`, `tools` and
+ * conversations, system selection, and structured responses.
+ * A question also takes `attachments`, `show`, `tools` and
  * `memoryUserId`; `data` then holds `charts`, `cards`, `files` and, when your tools are
  * needed, `toolTurnId` and `toolUses`.
  *

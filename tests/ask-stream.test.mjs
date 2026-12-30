@@ -117,7 +117,7 @@ for (const [first, second, third] of [
 const sse = (frames) => frames.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('');
 const chart = { type: 'natal', title: 'Birth chart', alt: 'Saturn in house 10', mimeType: 'image/svg+xml', dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+' };
 const card = { tool: 'vedika_dasha', data: { current: 'शनि' } };
-const file = { format: 'word', title: 'Reading', text: '# शनि' };
+const file = { format: 'file', id: 'file_1', title: 'शनि.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
 const webSearch = { searches: 2, pagesRead: 1, priceUsd: 0.04, usageUncertain: false, sources: [{ url: 'https://example.com/tithi', title: 'तिथि' }] };
 const toolUse = { stopReason: 'tool_use', toolTurnId: 'turn_1', toolUses: [{ id: 'call_1', name: 'saved_dates', input: { year: 2027 } }, { id: 'call_2', name: 'left_click', toolsetName: 'computer', input: {} }] };
 const savedDates = { name: 'saved_dates', description: 'The dates this person saved in the app.', inputSchema: { type: 'object', additionalProperties: false, properties: {} } };
