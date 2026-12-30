@@ -50,7 +50,7 @@ export function useGunaMilan() {
  * @example
  * ```tsx
  * const { data, loading, fetch } = useDoshaCancellation();
- * await fetch(person1, person2);
+ * await fetch(maleBirthDetails, femaleBirthDetails); // the groom comes first
  * // data.cancelled => true
  * ```
  */
@@ -61,11 +61,11 @@ export function useDoshaCancellation() {
   const [error, setError] = useState<Error | null>(null);
 
   const fetch = useCallback(
-    async (person1: V2Query, person2: V2Query): Promise<DoshaResult | null> => {
+    async (male: V2Query, female: V2Query): Promise<DoshaResult | null> => {
       setLoading(true);
       setError(null);
       try {
-        const result = await client.matrimony.doshaCancellation(person1, person2);
+        const result = await client.matrimony.doshaCancellation(male, female);
         setData(result);
         return result;
       } catch (e: any) {
@@ -92,7 +92,7 @@ export function useDoshaCancellation() {
  * @example
  * ```tsx
  * const { data, loading, fetch } = useUnifiedMatch();
- * await fetch(person1, person2);
+ * await fetch(maleBirthDetails, femaleBirthDetails); // the groom comes first
  * // data.verdict => 'Excellent'
  * ```
  */
@@ -103,11 +103,11 @@ export function useUnifiedMatch() {
   const [error, setError] = useState<Error | null>(null);
 
   const fetch = useCallback(
-    async (person1: V2Query, person2: V2Query): Promise<MatchResult | null> => {
+    async (male: V2Query, female: V2Query): Promise<MatchResult | null> => {
       setLoading(true);
       setError(null);
       try {
-        const result = await client.matrimony.unifiedMatch(person1, person2);
+        const result = await client.matrimony.unifiedMatch(male, female);
         setData(result);
         return result;
       } catch (e: any) {

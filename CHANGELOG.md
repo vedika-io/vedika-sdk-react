@@ -2,6 +2,21 @@
 
 All notable changes to `@vedika-io/react` are recorded here.
 
+## Unreleased
+
+## 1.3.0 - 2026-12-30
+
+`show` on a live call and `downloadFile()` need `@vedika-io/sdk` 4.4.0 or newer.
+
+### Added
+- A live voice call for React web pages: the `<VoiceCall>` component, the `useVoiceCall()` hook and `createVoiceCallController()` for the same without React. Start, end, mute, a typed question, a photo, the sound level, the call's state, the words of both sides as they are spoken, the charts and cards the AI draws (`shown`, `onShown`), a word when the call's time is nearly up (`ending`, `onEnding`) and errors in plain words.
+- `model: 'pro-ultra-max'` on a question has the stronger of the two models answer it.
+- `thinking: { type: 'disabled' }` on a question answers without thinking first, and `effort` also takes `'xhigh'`.
+
+### Changed
+- `files` holds finished files, `{ format: 'file', id, title, mimeType?, sizeBytes? }`, to fetch with `downloadFile(file.id)`, whatever `show` says (types of `@vedika-io/sdk` 4.4.0). The `excel` and `word` content your app used to build a file from is no longer sent.
+- The guide and the help text name the two models, Vedika Pro Ultra and Vedika Pro Ultra Max, chosen with `model`. `speed` belongs to retired levels: older code keeps working, and Vedika Pro Ultra answers it, at its price.
+
 ## 1.2.0 - 2026-12-25
 
 Files, charts, your own tools and memory need `@vedika-io/sdk` 4.3.0 or newer.

@@ -31,6 +31,28 @@ export { useAskVedika, useAskVedikaStream, useVoice } from './hooks/useQuery';
 export { createAskStreamController } from './askStream';
 export type { AskStreamClient, AskStreamController, AskStreamSnapshot } from './askStream';
 
+// Live voice call (web): a hook, a ready component and the same without React
+export { useVoiceCall } from './useVoiceCall';
+export type { UseVoiceCall } from './useVoiceCall';
+export { VoiceCall } from './VoiceCallView';
+export type { VoiceCallProps, VoiceCallLabels } from './VoiceCallView';
+export { createVoiceCallController, loadVoiceCallClient, VOICE_CALL_CLIENT_URL } from './voiceCall';
+export type {
+  VoiceCallController,
+  VoiceCallOptions,
+  VoiceCallSnapshot,
+  VoiceCallState,
+  VoiceCallEndReason,
+  VoiceCallError,
+  VoiceCallLinkInput,
+  VoiceCallClient,
+  VoiceCallSession,
+  VoiceCallWords,
+  VoiceCaption,
+  VoiceCallTurn,
+  VoiceCallShown,
+} from './voiceCall';
+
 // Palm reading
 export { usePalmReading } from './hooks/usePalmReading';
 

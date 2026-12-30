@@ -34,7 +34,7 @@ export interface AskStreamSnapshot {
   charts: AnswerChart[];
   /** With `show`: the results the turn chose to show as cards. */
   cards: AnswerCard[];
-  /** With `show: ['file']`: the content of the files the turn made. Your app builds them. */
+  /** The finished files the turn made: fetch each with the client's `downloadFile(file.id)`. */
   files: AnswerFile[];
   /** Set when the answer was written at a limit. */
   answerLimited: AnswerLimited | null;

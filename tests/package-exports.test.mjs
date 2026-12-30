@@ -36,3 +36,9 @@ test('the exported VERSION names the package version', () => {
   const source = readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8');
   assert.match(source, new RegExp(`VERSION = '${version.replaceAll('.', '\\.')}'`));
 });
+
+test('the matrimony hooks name the groom first, as the API takes it', () => {
+  const source = readFileSync(new URL('../src/hooks/useMatrimony.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /person[12]/);
+  for (const call of ['unifiedMatch', 'doshaCancellation']) assert.match(source, new RegExp(`${call}\\(male, female\\)`));
+});

@@ -3,14 +3,14 @@ import { useVedikaClient } from '../provider';
 import type { DailyBundle } from '@vedika-io/sdk';
 
 /**
- * Get the comprehensive daily bundle (horoscope + panchang + tarot + mantra + crystal).
+ * Get the daily bundle: horoscopes, panchang and the tithi forecast.
  *
  * @example
  * ```tsx
  * const { data, loading, fetch } = useDailyBundle();
  * await fetch();
  * // data.horoscope.prediction => 'Today is a good day...'
- * // data.tarotCard?.name => 'The Star'
+ * // data.panchang.tithi.name => 'Saptami'
  * ```
  */
 export function useDailyBundle() {

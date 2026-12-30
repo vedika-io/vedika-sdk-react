@@ -28,7 +28,7 @@ interface VedikaProviderProps {
  *
  * function App() {
  *   return (
- *     <VedikaProvider apiKey="public-proxy-placeholder" baseUrl="https://app.example.com">
+ *     <VedikaProvider apiKey="public-proxy-placeholder" baseUrl="http://localhost:8080">
  *       <YourApp />
  *     </VedikaProvider>
  *   );
